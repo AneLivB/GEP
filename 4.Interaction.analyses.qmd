@@ -58,6 +58,7 @@ invisible(pacman::p_load(dplyr, readxl, tidyverse, cowplot, edgeR, DESeq2, RColo
 ```
 
 # Interactions
+
 ```{r}
 #| label: load_data
 #| echo: FALSE
@@ -109,6 +110,7 @@ d_n_all$samples <- left_join(d_n_all$samples, Genomic_PCS, by = c("Sample", "ID"
 ```
 
 ### Remove batch effect
+
 ```{r}
 #| label: removebatcheffect
 #| echo: FALSE
@@ -129,10 +131,10 @@ vif(lm(as.numeric(d_n_all$samples$group) ~ WBC_ratio_log + PC1 + PC2 + PC3 + PC4
 exprs_corrected_full <- removeBatchEffect(cpm_mat, batch = d_n_all$samples$id)
 ```
 
+## PERMANOVA
 
-## PERMANOVA 
+Here, we systematically test all interactions between our four contrasts (density, food availability, life-history stage and developmental time point).
 
-Here, we systematically test all interactions between our four contrasts (density, food availability, life-history stage and developmental time point). 
 ```{r}
 #| label: PERMANOVA
 #| echo: FALSE
@@ -142,32 +144,59 @@ Here, we systematically test all interactions between our four contrasts (densit
 distance_matrix_full <- dist(t(exprs_corrected_full), method = "euclidean")
 
 #PERMANOVA all interactions in one
-adonis2(distance_matrix_full ~ (colony + year + life_history_stage + group)^2 + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
+full_model <- adonis2(distance_matrix_full ~ (colony + year + life_history_stage + group)^2 + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
         data = d_n_all$samples, permutations = 5000, by = "margin")
+
+#FDR correction
+p <- full_model[c(
+  "colony:year",
+  "colony:life_history_stage",
+  "colony:group",
+  "year:life_history_stage",
+  "year:group",
+  "life_history_stage:group"
+), "Pr(>F)"]
+
+# FDR correction
+p.adjust(p, method = "BH")
 
 #PERMANOVA interactions
-adonis2(distance_matrix_full ~ group * year + colony + life_history_stage + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
+Y_TP_PERM <- adonis2(distance_matrix_full ~ group * year + colony + life_history_stage + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
         data = d_n_all$samples, permutations = 5000, by = "margin")
 
-adonis2(distance_matrix_full ~ group * colony + year + life_history_stage + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
+p.adjust(Y_TP_PERM["group:year", "Pr(>F)"], method = "BH")
+
+C_TP_PERM <- adonis2(distance_matrix_full ~ group * colony + year + life_history_stage + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
         data = d_n_all$samples, permutations = 5000, by = "margin")
 
-adonis2(distance_matrix_full ~ year * colony + group + life_history_stage + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
+p.adjust(C_TP_PERM["group:colony", "Pr(>F)"], method = "BH")
+
+C_Y_PERM <- adonis2(distance_matrix_full ~ year * colony + group + life_history_stage + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
         data = d_n_all$samples, permutations = 5000, by = "margin") #not significant
 
-adonis2(distance_matrix_full ~ colony * life_history_stage + group + year + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
+p.adjust(C_Y_PERM["year:colony", "Pr(>F)"], method = "BH")
+
+C_LHS_PERM <- adonis2(distance_matrix_full ~ colony * life_history_stage + group + year + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
         data = d_n_all$samples, permutations = 5000, by = "margin") #not significant
 
-adonis2(distance_matrix_full ~ life_history_stage * group + year + colony + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
+p.adjust(C_LHS_PERM["colony:life_history_stage", "Pr(>F)"], method = "BH")
+
+LHS_TP_PERM <- adonis2(distance_matrix_full ~ life_history_stage * group + year + colony + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
         data = d_n_all$samples, permutations = 5000, by = "margin")
 
-adonis2(distance_matrix_full ~ life_history_stage * year + colony + group + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
+p.adjust(LHS_TP_PERM["life_history_stage:group", "Pr(>F)"], method = "BH")
+
+Y_LHS_PERM <- adonis2(distance_matrix_full ~ life_history_stage * year + colony + group + WBC_ratio_log + PC1 + PC2 + PC3 + PC4 + PC5,
         strata = d_n_all$samples$pair,
         data = d_n_all$samples, permutations = 5000, by = "margin")
+
+p.adjust(Y_LHS_PERM["life_history_stage:year", "Pr(>F)"], method = "BH")
 ```
-Based on the PERMANOVA, there's no significant interaction between density and food availability nor density and life-history stage. 
+
+Based on the PERMANOVA, there's no significant interaction between density and developmental time point nor density and life-history stage.
 
 ### Explore direction of patterns in significant PERMANOVAs
+
 ```{r}
 #transpose distance matrix
 expr_df <- as.data.frame(t(exprs_corrected_full))
@@ -243,10 +272,52 @@ results_summary <- tibble(Interaction = c("Density x food availability",
 print(results_summary)
 ```
 
+### Visualise the patterns
+```{r}
+#PCA with prcomp()
+pca_interactions <- prcomp(t(exprs_corrected_full), center = TRUE, scale. = TRUE)
+
+#Extract PC1 and PC2 
+pca_var_interactions <- pca_interactions$sdev^2                  
+pca_var_explained_interactions <- pca_var_interactions / sum(pca_var_interactions)   
+round(pca_var_explained_interactions[1:2] * 100, 2)
+
+plot(pca_var_explained_interactions, type="b", main="Scree Plot", xlab="Principal component", ylab="Variance Explained") #4 above 5%
+
+pc_scores_interactions <- as.data.frame(pca_interactions$x[, 1:2])  #keep PC1 and PC2
+pc_scores_interactions$Sample <- rownames(pc_scores_interactions)
+colnames(pc_scores_interactions) <- c("PC1_GE", "PC2_GE", "Sample")
+pc_scores_interactions <- left_join(pc_scores_interactions, d_n_all$samples, by = "Sample")
+
+ggplot(pc_scores_interactions, aes(PC1, PC2,
+                   colour = year,
+                   shape = life_history_stage)) +
+  geom_point(size = 3, alpha = 0.8) +
+  labs(
+    x = paste0("PC1 (23.32 %)"),
+    y = paste0("PC2 (12.85%)"),
+    colour = "Food availability",
+    shape = "Life-history stage"
+  ) +
+  theme_classic()
+
+ggplot(pc_scores_interactions, aes(PC1.x, PC2.x,
+                   colour = life_history_stage,
+                   shape = group)) +
+  geom_point(size = 3, alpha = 0.8) +
+  labs(
+    x = paste0("PC1 (23.32 %)"),
+    y = paste0("PC2 (12.85%)"),
+    colour = "Food availability",
+    shape = "Life-history stage"
+  ) +
+  theme_classic()
+```
+
 
 ## Differential gene expression analysis for interactions
 
-In this section, we will perform differential gene expression analysis to identify genes that are differentially expressed in the following interactions: colony and developmental time point, season and life-history stage, season and developmental time point and finally life-history stage and developmental time point. 
+In this section, we will perform differential gene expression analysis to identify genes that are differentially expressed in the following interactions: colony and developmental time point, season and life-history stage, season and developmental time point and finally life-history stage and developmental time point.
 
 ```{r}
 #| label: color_scheme
@@ -269,6 +340,7 @@ ann_colors <- list(
 Differential gene expression analysis combined for all contrasts and adding pair to control for repeated sampling and similarity between mums and pups.
 
 ### C_TP
+
 ```{r}
 #| label: DEG_interaction_C_TP
 #| echo: FALSE
@@ -331,6 +403,7 @@ summary(dt_C_TP) #No effect of the interaction
 ```
 
 ### C_LHS
+
 ```{r}
 #| label: DEG_interaction_C_LHS
 #| echo: FALSE
@@ -393,6 +466,7 @@ summary(dt_C_LHS) #No effect of the interaction
 ```
 
 ### C_Y
+
 ```{r}
 #| label: DEG_interaction_C_Y
 #| echo: FALSE
@@ -455,6 +529,7 @@ summary(dt_C_Y) #No effect of the interaction
 ```
 
 ### Y_LHS
+
 ```{r}
 #| label: DEG_interaction_Y_LHS
 #| echo: FALSE
@@ -517,6 +592,7 @@ summary(dt_Y_LHS) #No effect of the interaction
 ```
 
 ### Y_TP
+
 ```{r}
 #| label: DEG_interaction_Y_TP
 #| echo: FALSE
@@ -578,8 +654,8 @@ dt_Y_TP <- decideTests(tfit_Y_TP, adjust.method="fdr")
 summary(dt_Y_TP) #No effect of the interaction
 ```
 
-
 ### LHS_TP
+
 ```{r}
 #| label: DEG_interaction_LHS_TP
 #| echo: FALSE
