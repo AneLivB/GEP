@@ -555,7 +555,7 @@ combined_lhs_plot_pairs <- ggplot(Allgenes_adult_vs_pup_pairs, aes(x = logFC, y 
 
 Correcting for pc values accounting for genetic relatedness also slightly changed the differentially expressed genes, so we will move on with the analysis on this model.
 
-### Combined control for ID_Pairs without leucocyte control
+### Combined control for ID_Pairs without leucocyte composition
 
 ```{r}
 #| label: DEG_Combined_Pairs_Check
@@ -607,6 +607,39 @@ topTreat(tfit_pairs_check)
 nrow(tfit_pairs_check)
 dt_pairs_check <- decideTests(tfit_pairs_check, adjust.method="fdr")
 summary(dt_pairs_check) 
+
+#Test for significance
+#Time point
+Allgenes_end_vs_start_pairs_check <- as.data.frame(topTreat(tfit_pairs_check, coef = "end_vs_start", n = Inf))
+Filtered_end_vs_start_pairs_check <- subset(Allgenes_end_vs_start_pairs_check, abs(logFC) >= lfc & adj.P.Val < adj.P.value)
+Upregulated_end_vs_start_pairs_check <- subset(Filtered_end_vs_start_pairs_check, Filtered_end_vs_start_pairs_check$logFC >= lfc)
+Downregulated_end_vs_start_pairs_check <- subset(Filtered_end_vs_start_pairs_check, Filtered_end_vs_start_pairs_check$logFC <= lfc)
+
+#Life history stage
+Allgenes_adult_vs_pup_pairs_check <- as.data.frame(topTreat(tfit_pairs_check, coef = "adult_vs_pup", n = Inf))
+Filtered_adult_vs_pup_pairs_check <- subset(Allgenes_adult_vs_pup_pairs_check, abs(logFC) >= lfc & adj.P.Val < adj.P.value)
+Upregulated_adult_vs_pup_pairs_check <- subset(Filtered_adult_vs_pup_pairs_check, Filtered_adult_vs_pup_pairs_check$logFC >= lfc)
+Downregulated_adult_vs_pup_pairs_check <- subset(Filtered_adult_vs_pup_pairs_check, Filtered_adult_vs_pup_pairs_check$logFC <= lfc)
+
+# Create a list to save the up and down regulated genes and the df containing all genes evaluated for GO analysis
+Combined_list_pairs_check <- list(Allgenes_end_vs_start_pairs_check = Allgenes_end_vs_start_pairs_check, Upregulated_end_vs_start_pairs_check = Upregulated_end_vs_start_pairs_check, Downregulated_end_vs_start_pairs_check = Downregulated_end_vs_start_pairs_check, Allgenes_adult_vs_pup_pairs_check = Allgenes_adult_vs_pup_pairs_check, Upregulated_adult_vs_pup_pairs_check = Upregulated_adult_vs_pup_pairs_check, Downregulated_adult_vs_pup_pairs_check = Downregulated_adult_vs_pup_pairs_check)
+
+# Loop through and save each data frame using `here()`
+for (name in names(Combined_list_pairs_check)) {
+  write.csv(Combined_list_pairs_check[[name]], file = here::here("GenesGO", paste0(name, ".csv")), row.names = TRUE)
+}
+
+#Significance
+Allgenes_end_vs_start_pairs_check$Significance <- "Not significant"
+Allgenes_end_vs_start_pairs_check$Significance[Allgenes_end_vs_start_pairs_check$adj.P.Val < adj.P.value & Allgenes_end_vs_start_pairs_check$logFC >= lfc] <- "Upregulated"
+Allgenes_end_vs_start_pairs_check$Significance[Allgenes_end_vs_start_pairs_check$adj.P.Val < adj.P.value & Allgenes_end_vs_start_pairs_check$logFC <= -lfc] <- "Downregulated"
+Allgenes_end_vs_start_pairs_check
+
+Allgenes_adult_vs_pup_pairs_check$Significance <- "Not significant"
+Allgenes_adult_vs_pup_pairs_check$Significance[Allgenes_adult_vs_pup_pairs_check$adj.P.Val < adj.P.value & Allgenes_adult_vs_pup_pairs_check$logFC >= lfc] <- "Upregulated"
+Allgenes_adult_vs_pup_pairs_check$Significance[Allgenes_adult_vs_pup_pairs_check$adj.P.Val < adj.P.value & Allgenes_adult_vs_pup_pairs_check$logFC <= -lfc] <- "Downregulated"
+Allgenes_adult_vs_pup_pairs_check
+
 ```
 
 ```{r}
