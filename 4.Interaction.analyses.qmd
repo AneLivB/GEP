@@ -253,7 +253,7 @@ results_summary <- tibble(Interaction = c("Density x food availability",
                                           "Density x food availability",
                                           "Food availability x life-history stage", 
                                           "Food availability x life-history stage",
-                                          "Food availability x developmental time Point",
+                                          "Food availability x developmental time point",
                                           "Food availability x developmental time point",
                                           "Life-history stage x developmental time point",
                                           "Life-history stage x developmental time point"),
@@ -270,48 +270,228 @@ results_summary <- tibble(Interaction = c("Density x food availability",
   mutate(Shift_Ratio = Distance / Distance[1])
 
 print(results_summary)
+
 ```
 
-### Visualise the patterns
+### Visualise the pattern
+In the following code chunk the significant interaction patterns found in four out of six is visualized using the first two principal components. 
 ```{r}
-#PCA with prcomp()
-pca_interactions <- prcomp(t(exprs_corrected_full), center = TRUE, scale. = TRUE)
+interaction_data <- pc_scores_full %>%
+  mutate(
+    year = factor(year,
+                  levels = c("2019", "2020"),
+                  labels = c("2019", "2020")),
+    colony = factor(colony,
+                    levels = c("FWB", "SSB")),
+    life_history_stage = factor(
+      life_history_stage,
+      levels = c("Pup", "Mother")),
+    group = factor(group,
+                   levels = c("Day zero", "Day 60"),
+                   labels = c("Day zero", "Day 60"))
+  )
 
-#Extract PC1 and PC2 
-pca_var_interactions <- pca_interactions$sdev^2                  
-pca_var_explained_interactions <- pca_var_interactions / sum(pca_var_interactions)   
-round(pca_var_explained_interactions[1:2] * 100, 2)
+interaction_colors <- c(
+  "#E69F00",
+  "#56B4E9"
+)
 
-plot(pca_var_explained_interactions, type="b", main="Scree Plot", xlab="Principal component", ylab="Variance Explained") #4 above 5%
+interaction_theme <- theme_classic() +
+  theme(
+    text = element_text(size = 12),
+    legend.justification = c("right"), 
+    legend.background = element_rect(fill = alpha('white', 0.7), color = NA), 
+    legend.key.size = unit(0.8, "lines"), 
+    legend.title = element_blank(), 
+    axis.title = element_text(size = 12),
+    axis.text = element_text(size = 10),
+    plot.title = element_text(size = 12))
 
-pc_scores_interactions <- as.data.frame(pca_interactions$x[, 1:2])  #keep PC1 and PC2
-pc_scores_interactions$Sample <- rownames(pc_scores_interactions)
-colnames(pc_scores_interactions) <- c("PC1_GE", "PC2_GE", "Sample")
-pc_scores_interactions <- left_join(pc_scores_interactions, d_n_all$samples, by = "Sample")
+PC1_Y_C <- ggplot(
+  interaction_data,
+  aes(x = year, y = PC1_GE, fill = colony)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = colony),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
+  labs(title = "(a) Colony x season",
+    x = "Season",
+    y = "PC1 (23 %)") + interaction_theme
 
-ggplot(pc_scores_interactions, aes(PC1, PC2,
-                   colour = year,
-                   shape = life_history_stage)) +
-  geom_point(size = 3, alpha = 0.8) +
+PC2_Y_C <- ggplot(
+  interaction_data,
+  aes(x = year, y = PC2_GE, fill = colony)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = colony),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
   labs(
-    x = paste0("PC1 (23.32 %)"),
-    y = paste0("PC2 (12.85%)"),
-    colour = "Food availability",
-    shape = "Life-history stage"
-  ) +
-  theme_classic()
+    x = "Season",
+    y = "PC2 (13 %)"
+  ) + interaction_theme
 
-ggplot(pc_scores_interactions, aes(PC1.x, PC2.x,
-                   colour = life_history_stage,
-                   shape = group)) +
-  geom_point(size = 3, alpha = 0.8) +
+PC1_Y_LHS <- ggplot(
+  interaction_data,
+  aes(x = life_history_stage, y = PC1_GE, fill = year)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = year),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8
+    ),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
   labs(
-    x = paste0("PC1 (23.32 %)"),
-    y = paste0("PC2 (12.85%)"),
-    colour = "Food availability",
-    shape = "Life-history stage"
+    title = "(b) Season x life-history stage",
+    x = "Life-history stage",
+    y = "PC1 (23 %)"
   ) +
-  theme_classic()
+  interaction_theme
+
+PC2_Y_LHS <- ggplot(
+  interaction_data,
+  aes(x = life_history_stage, y = PC2_GE, fill = year)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = year),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8
+    ),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
+  labs(
+    x = "Life-history stage",
+    y = "PC2 (13 %)"
+  ) +
+  interaction_theme
+
+PC1_Y_TP <- ggplot(
+  interaction_data,
+  aes(x = group, y = PC1_GE, fill = year)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = year),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
+  labs(
+    title = "(c) Season x developmental time point",
+    x = "Developmental time point",
+    y = "PC1 (23 %)"
+  ) +
+  interaction_theme
+
+PC2_Y_TP <- ggplot(
+  interaction_data,
+  aes(x = group, y = PC2_GE, fill = year)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = year),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
+  labs(
+    x = "Developmental time point",
+    y = "PC2 (13 %)"
+  ) +
+  interaction_theme
+
+PC1_LHS_TP <- ggplot(
+  interaction_data,
+  aes(x = group, y = PC1_GE, fill = life_history_stage)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = life_history_stage),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
+  labs(
+    title = "(d) Life-history stage x developmental time point",
+    x = "Developmental time point",
+    y = "PC1 (23 %)") + interaction_theme
+
+PC2_LHS_TP <- ggplot(
+  interaction_data,
+  aes(x = group, y = PC2_GE, fill = life_history_stage)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.65,
+    outlier.shape = NA) +
+  geom_point(
+    aes(color = life_history_stage),
+    position = position_jitterdodge(
+      jitter.width = 0.1,
+      dodge.width = 0.8),
+    size = 1.5,
+    alpha = 0.5) +
+  scale_fill_manual(values = interaction_colors) +
+  scale_color_manual(values = interaction_colors) +
+  labs(
+    x = "Developmental time point",
+    y = "PC2 (13 %)") + interaction_theme
+
+interaction_plots <- plot_grid(
+  PC1_Y_C, PC2_Y_C,
+  PC1_Y_LHS, PC2_Y_LHS,
+  PC1_Y_TP, PC2_Y_TP,
+  PC1_LHS_TP, PC2_LHS_TP,
+  ncol = 2, align = "hv")
+
+interaction_plots
+
+ggsave(here::here("Plots","PCA_interaction_plots.png"), plot = interaction_plots, dpi = 600)
+rm(PC1_Y_C, PC2_Y_C, PC1_Y_LHS, PC2_Y_LHS, PC1_Y_TP, PC2_Y_TP, PC1_LHS_TP, PC2_LHS_TP)
 ```
 
 

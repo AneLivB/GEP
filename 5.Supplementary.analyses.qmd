@@ -121,6 +121,7 @@ rm(Genomic_PCS, Genomic_PCS_pups)
 ```
 
 ## Test for sex specific global patterns
+
 ## PCA
 
 Prepare data for PCA
@@ -161,7 +162,7 @@ pc_scores_pups <- left_join(pc_scores_pups, d_n_pups_all$samples, by = "Sample")
 write.csv(pc_scores_pups, file = here::here("GenesGO", "pc_scores_pups.csv"))
 ```
 
-Create a PCA plot to identify outliers. 
+Create a PCA plot to identify outliers.
 
 ```{r}
 #| label: PCA
@@ -181,8 +182,8 @@ ggsave(here::here("Plots","PCA_plots_sex.png"), plot = PCA_sex, width = 7, heigh
 rm(PCA_sex)
 ```
 
-![Principle component analysis of processed data](Plots/PCA_plots_sex.png)
-## PERMANOVA & betadisper
+![Principle component analysis of processed data](Plots/PCA_plots_sex.png) \## PERMANOVA & betadisper
+
 ```{r}
 #| label: PCA_test_pups
 #| echo: FALSE
@@ -208,6 +209,7 @@ boxplot(bd_sex, main = "Dispersion by sex")
 ```
 
 # Differential gene expression analysis
+
 ## By pup sex
 
 ```{r}

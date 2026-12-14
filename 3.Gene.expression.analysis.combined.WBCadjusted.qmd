@@ -196,7 +196,7 @@ PCA_Y <- ggplot(pc_scores_full, aes(x = PC1_GE, y = PC2_GE, color = year, shape 
   scale_shape_manual(values = c(16,17)) +
   xlim(-200, 200) +
   ylim(-200, 200) +
-  labs(title = "(b) Food availability", x = "PC1 (23 %)", y = "PC2 (13 %)", color = NULL, shape = NULL)
+  labs(title = "(b) Season", x = "PC1 (23 %)", y = "PC2 (13 %)", color = NULL, shape = NULL)
 
 PCA_C <- ggplot(pc_scores_full, aes(x = PC1_GE, y = PC2_GE, color = colony, shape = colony)) +
   geom_point(size = 2) +
@@ -206,7 +206,7 @@ PCA_C <- ggplot(pc_scores_full, aes(x = PC1_GE, y = PC2_GE, color = colony, shap
   scale_shape_manual(values = c(16,17)) +
   xlim(-200, 200) +
   ylim(-200, 200) +  
-  labs(title = "(a) Density", x = "PC1 (23 %)", y = "PC2 (13 %)", color = NULL, shape = NULL)
+  labs(title = "(a) Colony", x = "PC1 (23 %)", y = "PC2 (13 %)", color = NULL, shape = NULL)
 
 legend_theme <- theme(
     legend.position = c(0.95, 0.95), 
@@ -226,8 +226,8 @@ ggsave(here::here("Plots","PCA_plots_full.png"), plot = PCA_plots, dpi = 600)
 rm(PCA_LHS, PCA_TP, PCA_Y, PCA_C)
 ```
 
-![Principle component analysis of processed data](Plots/PCA_plots_full.png)
-## PERMANOVA & betadisper test
+![Principle component analysis of processed data](Plots/PCA_plots_full.png) \## PERMANOVA & betadisper test
+
 ```{r}
 #| label: PCA_test
 #| echo: FALSE
@@ -281,7 +281,6 @@ boxplot(bd_year, main = "Dispersion by year")
 boxplot(bd_lhs, main = "Dispersion by life-history stage")
 boxplot(bd_tp, main = "Dispersion by developmental time point")
 ```
-
 
 # Differential gene expression analysis
 
@@ -425,8 +424,8 @@ Correcting for the white blood cell ratio does slightly change the differentiall
 
 We then added genomic relatedness via PC scores to the model to account for genetic relatedness among individuals
 
-### Adjusted combined control for ID_Pairs 
- 
+### Adjusted combined control for ID_Pairs
+
 ```{r}
 #| label: DEG_Combined_Pairs
 #| echo: FALSE
@@ -447,14 +446,14 @@ contr.matrix.pairs <- makeContrasts(
 vobj_pairs <- voom(d_n_all, design_pairs, plot=TRUE)
 # 
 # # Fit a random effect
-dupcor_pairs <- duplicateCorrelation(vobj_all, design_pairs, block = d_n_all$samples$pair)
-dupcor_pairs$consensus #the estimated intra pair correlation (0.1337848)
+dupcor_pairs <- duplicateCorrelation(vobj_pairs, design_pairs, block = d_n_all$samples$pair)
+dupcor_pairs$consensus #the estimated intra pair correlation (0.1348681)
 # #run voom again considering the duplicateCorrelation results in order to compute more accurate precision weights
 vobj_pairs = voom(d_n_all, design_pairs, plot=TRUE,
             block=d_n_all$samples$pair, correlation=dupcor_pairs$consensus)
 #update the correlation for the new voom weights
 dupcor_pairs <- duplicateCorrelation(vobj_pairs, design_pairs, block = d_n_all$samples$pair)
-dupcor_pairs$consensus #the estimated intra pair correlation (0.133939)
+dupcor_pairs$consensus #the estimated intra pair correlation (0.1348935)
 
 #Fit the model
 vfit_pairs <- lmFit(vobj_pairs, design_pairs, block=d_n_all$samples$pair, correlation=dupcor_pairs$consensus)
@@ -478,6 +477,12 @@ efit_pairs$F
 head(efit_pairs$F.p.value) 
 head(efit_pairs$p.value) 
 summary(decideTests(efit_pairs, adjust.method="fdr"))
+
+tfit_pairs <- treat(vfit_pairs, lfc=0.5) #lfc = 1, lfc_half = 0.5
+topTreat(tfit_pairs)
+nrow(tfit_pairs)
+dt_pairs <- decideTests(tfit_pairs, adjust.method="fdr")
+summary(dt_pairs)
 
 tfit_pairs <- treat(vfit_pairs, lfc=lfc) #lfc = 1, lfc_half = 0.5
 topTreat(tfit_pairs)
@@ -548,7 +553,61 @@ combined_lhs_plot_pairs <- ggplot(Allgenes_adult_vs_pup_pairs, aes(x = logFC, y 
 
 ```
 
-Correcting for pc values accounting for genetic relatedness also slightly changed the differentially expressed genes, so we will move on with the analysis on this model.  
+Correcting for pc values accounting for genetic relatedness also slightly changed the differentially expressed genes, so we will move on with the analysis on this model.
+
+### Combined control for ID_Pairs without leucocyte control
+
+```{r}
+#| label: DEG_Combined_Pairs_Check
+#| echo: FALSE
+
+design_pairs_check <- model.matrix(~ 0 + group + life_history_stage + colony + year + PC1 + PC2 + PC3 + PC4 + PC5, data = d_n_all$samples) 
+nrow(design_pairs)
+colnames(design_pairs_check)
+
+contr.matrix.pairs_check <- makeContrasts(
+ end_vs_start = group2-group1,
+ adult_vs_pup = life_history_stageMother,
+ high_vs_low = colonySSB,
+ Season1vsSeason2 = year2018_2019,
+ levels = design_pairs_check)
+
+# Use voom to remove variance dependency on mean,
+#voom() converts the read counts to log2-cpm, with associated weights, ready for linear modelling
+vobj_pairs_check <- voom(d_n_all, design_pairs_check, plot=TRUE)
+# 
+# # Fit a random effect
+dupcor_pairs_check <- duplicateCorrelation(vobj_pairs_check, design_pairs_check, block = d_n_all$samples$pair)
+dupcor_pairs_check$consensus #the estimated intra pair correlation (0.1387125)
+# #run voom again considering the duplicateCorrelation results in order to compute more accurate precision weights
+vobj_pairs_check = voom(d_n_all, design_pairs_check, plot=TRUE,
+            block=d_n_all$samples$pair, correlation=dupcor_pairs$consensus)
+#update the correlation for the new voom weights
+dupcor_pairs_check <- duplicateCorrelation(vobj_pairs_check, design_pairs_check, block = d_n_all$samples$pair)
+dupcor_pairs_check$consensus #the estimated intra pair correlation (0.1387219)
+
+#Fit the model
+vfit_pairs_check <- lmFit(vobj_pairs_check, design_pairs_check, block=d_n_all$samples$pair, correlation=dupcor_pairs$consensus)
+vfit_pairs_check <- contrasts.fit(vfit_pairs_check, contrasts=contr.matrix.pairs_check)
+
+efit_pairs_check <- eBayes(vfit_pairs_check)
+topTable(efit_pairs_check, n=20)
+plotSA(efit_pairs_check, main="Final model: Mean-variance trend")
+plotMD(efit_pairs_check)
+abline(h=0,col="darkgrey")
+
+#adjusted p-value cutoff that is set at 5% by default.
+efit_pairs_check$F
+head(efit_pairs_check$F.p.value) 
+head(efit_pairs_check$p.value) 
+summary(decideTests(efit_pairs_check, adjust.method="fdr"))
+
+tfit_pairs_check <- treat(vfit_pairs_check, lfc=lfc) 
+topTreat(tfit_pairs_check)
+nrow(tfit_pairs_check)
+dt_pairs_check <- decideTests(tfit_pairs_check, adjust.method="fdr")
+summary(dt_pairs_check) 
+```
 
 ```{r}
 #| label: Combined_Adjusted
@@ -561,8 +620,6 @@ DEG_Combined_TPLHS_pairs <- ggarrange(combined_lhs_plot_pairs + fig_theme +
   annotate("text", x = -3, y = 49, label = "Higher at day 0", size = 3) + theme(axis.title.y = element_blank()), common.legend = T, legend = "bottom", widths = c(1, 0.95))
 ggsave(here::here("Plots","DEG_Combined_TPLHS_pairs.png"), plot = DEG_Combined_TPLHS_pairs, width = 7, height = 3.5, dpi = 600)
 ```
-
-
 
 ### Heatmap
 
@@ -931,7 +988,6 @@ SM_adult_vs_pup_UP <- calculateSimMatrix(GO_adult_vs_pup_UP$ID, orgdb = "org.Hs.
 GO_upregulatedinpups <- as.data.frame(GO_adult_vs_pup_DOWN)
 GO_upregulatedinmothers <- as.data.frame(GO_adult_vs_pup_UP)
 ```
-
 
 ### Reduce terms
 
